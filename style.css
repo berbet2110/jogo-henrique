@@ -1,0 +1,36 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(160deg, #1e3a8a, #7c3aed);
+  color: #fff;
+  padding: 24px;
+}
+
+.tela {
+  text-align: center;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 48px 32px;
+  max-width: 480px;
+  width: 100%;
+}
+
+h1 {
+  font-size: clamp(2rem, 8vw, 3rem);
+  margin-bottom: 12px;
+}
+
+.subtitulo {
+  font-size: 1.25rem;
+  margin-bottom: 16px;
+  opacity: 0.9;
+}
