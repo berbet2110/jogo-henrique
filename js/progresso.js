@@ -73,7 +73,7 @@ const P = (() => {
     if (q.tipo === "sort") return;
     const c = caderno();
     if (c.some(x => x.k === q.k)) return;
-    const { opsEmb, certa, ...limpa } = q;
+    const { opsEmb, certa, partesEmb, ...limpa } = q;
     c.push(limpa);
     Armazem.gravar("caderno", c.slice(-200));
   }

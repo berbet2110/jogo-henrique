@@ -40,7 +40,8 @@ Entregue um único arquivo .json neste formato:
         { "tipo": "mc", "p": "pergunta", "ops": ["CERTA (sempre a primeira)", "errada", "errada", "errada"], "exp": "explicação" },
         { "tipo": "vf", "p": "frase", "v": true, "exp": "explicação" },
         { "tipo": "sort", "p": "enunciado", "cats": ["Categoria A", "Categoria B"],
-          "itens": [["item", 0, "dica"], ["item", 1, "dica"]], "exp": "explicação" }
+          "itens": [["item", 0, "dica"], ["item", 1, "dica"]], "exp": "explicação" },
+        { "tipo": "ordem", "p": "Monte a pergunta:", "partes": ["what", "are", "the meerkats", "doing"], "fim": "?", "exp": "explicação" }
       ]
     }
   ]
@@ -48,7 +49,10 @@ Entregue um único arquivo .json neste formato:
 
 Regras: na múltipla escolha a primeira opção é a correta (o jogo
 embaralha). Em "sort", o número de cada item é a posição da categoria,
-começando em 0, com até 5 categorias. Em "ano", use 1 a 9 para o
+começando em 0, com até 5 categorias. Em "ordem" (coloque as palavras
+em ordem), "partes" vem na ordem CERTA (o jogo embaralha) e "fim" é a
+pontuação final. Use as questões dos exercícios das páginas, com as
+respostas certas. Em "ano", use 1 a 9 para o
 fundamental e 10, 11 e 12 para a 1ª, 2ª e 3ª série do ensino médio.
 ----------------------------------------------------------------------
 

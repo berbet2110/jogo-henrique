@@ -16,6 +16,8 @@ O progresso e o conteúdo importado ficam guardados **no navegador do aparelho**
 - **Relâmpago:** quantas perguntas você acerta em 60 segundos (cada erro tira 3 s).
 - **Caderno de Erros:** guarda as perguntas erradas para treinar de novo; quando você acerta, ela sai do caderno.
 - **Biblioteca:** unidades por ano e matéria, cada uma com resumo, fotos do livro e jogo.
+- **Conteúdo que já vem:** 5º ano de Geografia (3 unidades) e de Inglês (Units 5, 6, 7, 9, 10 e 11, com as questões dos exercícios do livro).
+- **Tipos de pergunta:** múltipla escolha, verdadeiro ou falso, classificar e **coloque em ordem** (toca nas palavras para montar a frase).
 - **Progresso:** XP, níveis, 15 medalhas, recordes e estrelas por unidade.
 - **Perfil:** nome, ano escolar e avatar. Ao trocar de ano, o app oferece colocar na prova as unidades do novo ano.
 
@@ -51,7 +53,8 @@ Também dá para **criar** e **editar** unidades direto no app (➕ Criar unidad
         { "tipo": "mc", "p": "Pergunta?", "ops": ["CERTA (sempre a primeira)", "errada", "errada", "errada"], "exp": "Explicação curta." },
         { "tipo": "vf", "p": "Frase para julgar.", "v": true, "exp": "Explicação." },
         { "tipo": "sort", "p": "Classifique!", "cats": ["Categoria A", "Categoria B"],
-          "itens": [["🌞 Item", 0, "dica"], ["🌑 Item", 1, "dica"]], "exp": "Explicação." }
+          "itens": [["🌞 Item", 0, "dica"], ["🌑 Item", 1, "dica"]], "exp": "Explicação." },
+        { "tipo": "ordem", "p": "Monte a pergunta:", "partes": ["what", "are", "the meerkats", "doing"], "fim": "?", "exp": "What are the meerkats doing?" }
       ]
     }
   ]
@@ -63,6 +66,7 @@ Regras:
 - `ano`: 1 a 9 = ensino fundamental; 10, 11 e 12 = 1ª, 2ª e 3ª série do ensino médio.
 - Resumo: `# Título`, `## Subtítulo`, `- tópico`, `**negrito**`, `==marca-texto==`, `> dica`.
 - Em `mc`, a **primeira opção é a correta** (o jogo embaralha). Em `sort`, o número de cada item é a posição da categoria (começando em 0), com até 5 categorias.
+- Em `ordem`, `partes` vem na **ordem certa** (o jogo embaralha) e `fim` é a pontuação que fica fixa no final.
 - Fotos: `src` como imagem em texto (`data:image/jpeg;base64,...`), de preferência com no máximo 1600 px.
 - Um arquivo de **backup** também pode ser restaurado pela Área de Conteúdo.
 
@@ -74,6 +78,7 @@ Regras:
 - `js/armazenamento.js`: salvar no aparelho (localStorage + IndexedDB)
 - `js/progresso.js`: perfil, XP, níveis, medalhas, recordes e Caderno de Erros
 - `js/dados-base.js`: o conteúdo que já vem no jogo (5º ano, Geografia)
+- `js/dados-ingles.js`: o conteúdo de Inglês que já vem no jogo (5º ano)
 - `js/app.js`: navegação e telas principais
 - `js/conteudo.js`: Área de Conteúdo (importar, criar, editar, backup)
 - `js/gerador.js`: cria perguntas automáticas a partir do resumo

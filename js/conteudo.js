@@ -71,6 +71,7 @@ function perguntaValida(q) {
   if (!q || typeof q.p !== "string" || !q.p.trim()) return false;
   if (q.tipo === "mc") return Array.isArray(q.ops) && q.ops.filter(o => String(o).trim()).length >= 2;
   if (q.tipo === "vf") return typeof q.v === "boolean";
+  if (q.tipo === "ordem") return Array.isArray(q.partes) && q.partes.filter(o => String(o).trim()).length >= 2;
   if (q.tipo === "sort") {
     return Array.isArray(q.cats) && q.cats.length >= 2 && Array.isArray(q.itens) &&
       q.itens.filter(i => Array.isArray(i) && i[1] >= 0 && i[1] < q.cats.length).length >= 2;
@@ -99,6 +100,7 @@ function normalizarUnidade(u) {
       const base = { tipo: q.tipo, p: q.p.trim(), exp: String(q.exp || "") };
       if (q.tipo === "mc") return { ...base, ops: q.ops.map(String).filter(o => o.trim()) };
       if (q.tipo === "vf") return { ...base, v: q.v };
+      if (q.tipo === "ordem") return { ...base, partes: q.partes.map(o => String(o).trim()).filter(Boolean), fim: String(q.fim || "") };
       return { ...base, cats: q.cats.map(String), itens: q.itens.filter(i => Array.isArray(i)).map(i => [String(i[0]), Number(i[1]), String(i[2] || "")]) };
     })
   };
@@ -338,7 +340,7 @@ Telas.editor = ({ id }) => {
       : { _para: "nova", id: U.novoId("u"), ano: P.perfil().ano, materia: "", titulo: "", icone: "📘", cor: CORES[0], descricao: "", resumo: "", fotos: [], perguntas: [] };
   }
   const r = rascunho;
-  const tipoNome = { mc: "Múltipla escolha", vf: "Verdadeiro ou falso", sort: "Classificar" };
+  const tipoNome = { mc: "Múltipla escolha", vf: "Verdadeiro ou falso", sort: "Classificar", ordem: "Ordem" };
 
   App.el.innerHTML = `
     ${App.topo(id ? "✏️ Editar unidade" : "➕ Nova unidade")}
@@ -397,10 +399,11 @@ Telas.editor = ({ id }) => {
             </div>
           </div>`).join("") || `<p class="pequeno">Nenhuma pergunta ainda.</p>`}
       </div>
-      <div class="grade-botoes tres">
+      <div class="grade-botoes">
         <button class="btn btn-vidro btn-peq" data-nova="mc">+ Múltipla escolha</button>
         <button class="btn btn-vidro btn-peq" data-nova="vf">+ Verdadeiro/falso</button>
         <button class="btn btn-vidro btn-peq" data-nova="sort">+ Classificar</button>
+        <button class="btn btn-vidro btn-peq" data-nova="ordem">+ Coloque em ordem</button>
       </div>
     </div>
 
@@ -533,6 +536,11 @@ function editarPergunta(q) {
         <label class="radio-btn"><input type="radio" name="pq-v" value="1" ${q.v !== false ? "checked" : ""}> ✅ Verdadeira</label>
         <label class="radio-btn"><input type="radio" name="pq-v" value="0" ${q.v === false ? "checked" : ""}> ❌ Falsa</label>
       </div>`;
+  } else if (t === "ordem") {
+    const frase = (q.partes || []).join(" / ") + (q.fim ? " / " + q.fim : "");
+    html += `
+      <label>Frase certa, separando os pedaços com <code>/</code><textarea id="pq-partes" rows="2" placeholder="What / are / the meerkats / doing / ?">${esc(frase)}</textarea></label>
+      <p class="pequeno">O jogo embaralha os pedaços. Se o último pedaço for só a pontuação (<code>?</code>, <code>.</code> ou <code>!</code>), ele fica fixo no fim.</p>`;
   } else {
     const cats = q.cats || [];
     const itens = (q.itens || []).map(i => `${i[0]} = ${cats[i[1]] || ""}${i[2] ? " = " + i[2] : ""}`).join("\n");
@@ -543,7 +551,7 @@ function editarPergunta(q) {
   html += `<label>💡 Explicação (aparece depois de responder)<textarea id="pq-exp" rows="2">${esc(q.exp || "")}</textarea></label>`;
 
   return U.modal({
-    titulo: { mc: "Múltipla escolha", vf: "Verdadeiro ou falso", sort: "Classificar" }[t],
+    titulo: { mc: "Múltipla escolha", vf: "Verdadeiro ou falso", sort: "Classificar", ordem: "Coloque em ordem" }[t],
     html: `<div class="form">${html}</div>`,
     larga: true,
     botoes: [
@@ -560,6 +568,12 @@ function editarPergunta(q) {
             return { tipo: "mc", p, ops, exp };
           }
           if (t === "vf") return { tipo: "vf", p, v: raiz.querySelector('[name="pq-v"]:checked').value === "1", exp };
+          if (t === "ordem") {
+            const partes = v("#pq-partes").split("/").map(s => s.trim()).filter(Boolean);
+            const fim = partes.length && /^[?.!]+$/.test(partes[partes.length - 1]) ? partes.pop() : "";
+            if (partes.length < 2) { U.toast("Separe a frase em pelo menos 2 pedaços com /.", "☝️"); return undefined; }
+            return { tipo: "ordem", p, partes, fim, exp };
+          }
           const cats = v("#pq-cats").split("\n").map(s => s.trim()).filter(Boolean).slice(0, 5);
           if (cats.length < 2) { U.toast("Coloque pelo menos 2 categorias.", "☝️"); return undefined; }
           const norm = s => s.toLowerCase().trim();

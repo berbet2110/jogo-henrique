@@ -18,6 +18,11 @@ const Jogo = (() => {
       return { ...q, opsEmb: ops, certa: ops.indexOf(certa) };
     }
     if (q.tipo === "vf") return { ...q, opsEmb: ["Verdadeiro", "Falso"], certa: q.v ? 0 : 1 };
+    if (q.tipo === "ordem") {
+      let partesEmb = U.embaralhar(q.partes);
+      for (let t = 0; t < 8 && q.partes.length > 1 && partesEmb.join("|") === q.partes.join("|"); t++) partesEmb = U.embaralhar(q.partes);
+      return { ...q, partesEmb };
+    }
     return { ...q, itensEmb: U.embaralhar(q.itens).slice(0, ITENS_SORT) };
   }
 
@@ -46,7 +51,7 @@ const Jogo = (() => {
       cfg = { titulo: "Modo Prova", icone: "🎓", cor: "#7c5cff", chave: "prova", total: 20, qtdSort: Math.min(2, sel.length), unidadesIds: sel.map(u => u.id) };
     } else if (modo === "relampago") {
       const us = opts.uid ? [C.porId(opts.uid)].filter(Boolean) : C.selecionadas();
-      pool = us.flatMap(C.perguntasDe).filter(q => q.tipo !== "sort");
+      pool = us.flatMap(C.perguntasDe).filter(q => q.tipo !== "sort" && q.tipo !== "ordem");
       cfg = { titulo: "Relâmpago", icone: "⚡", cor: "#ffc61a", chave: opts.uid ? "r:" + opts.uid : "relampago", unidadesIds: us.map(u => u.id) };
     } else if (modo === "caderno") {
       pool = P.caderno();
@@ -88,6 +93,8 @@ const Jogo = (() => {
     let corpo;
     if (q.tipo === "sort") {
       corpo = `<div id="area-sort"></div>`;
+    } else if (q.tipo === "ordem") {
+      corpo = `<div id="area-ordem"></div>`;
     } else {
       corpo = `
         <div class="opcoes ${q.tipo === "vf" ? "opcoes-vf" : ""}">
@@ -116,7 +123,7 @@ const Jogo = (() => {
         </div>
         <div class="cartao-pergunta" id="cartao">
           <div class="cp-etiquetas">
-            <span class="etiqueta">${q.tipo === "sort" ? "🧩 Classifique" : q.tipo === "vf" ? "🤔 Verdadeiro ou falso?" : "❓ Escolha a certa"}</span>
+            <span class="etiqueta">${q.tipo === "sort" ? "🧩 Classifique" : q.tipo === "ordem" ? "🔤 Coloque em ordem" : q.tipo === "vf" ? "🤔 Verdadeiro ou falso?" : "❓ Escolha a certa"}</span>
             ${q.unidade && E.modo !== "unidade" ? `<span class="etiqueta clara" style="--c:${esc(q.cor || E.cor)}">${esc(q.icone || "")} ${esc(q.unidade)}</span>` : ""}
           </div>
           <h2 class="pergunta">${esc(q.p)}</h2>
@@ -136,6 +143,7 @@ const Jogo = (() => {
       }
     };
     if (q.tipo === "sort") mostrarItemSort();
+    else if (q.tipo === "ordem") mostrarOrdem();
     else App.el.querySelectorAll(".opcao").forEach(b => (b.onclick = () => responder(Number(b.dataset.i), b)));
   };
 
@@ -194,6 +202,60 @@ const Jogo = (() => {
     el.textContent = textos[E.sequencia] || `COMBO x${E.sequencia}!`;
     c.appendChild(el);
     setTimeout(() => el.remove(), 1100);
+  }
+
+  // ---------- coloque em ordem ----------
+  const fraseOrdem = (partes, fim) => {
+    const t = partes.join(" ") + (fim || "");
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+
+  function mostrarOrdem() {
+    const q = E.fila[E.idx];
+    const area = document.getElementById("area-ordem");
+    const escolhidas = [];          // índices de q.partesEmb, na ordem escolhida
+    let primeira = true;
+    const desenhar = (novaPos = -1) => {
+      const livres = q.partesEmb.map((_, i) => i).filter(i => !escolhidas.includes(i));
+      area.innerHTML = `
+        <div class="ordem-linha" id="ordem-linha">
+          ${escolhidas.length ? escolhidas.map((i, pos) => `<button class="chip-ordem escolhida ${pos === novaPos ? "nova" : ""}" data-pos="${pos}">${esc(q.partesEmb[i])}</button>`).join("") : `<span class="ordem-vazia">Toque nas palavras na ordem certa 👇</span>`}
+          ${q.fim ? `<span class="ordem-fim">${esc(q.fim)}</span>` : ""}
+        </div>
+        <div class="ordem-banco ${primeira ? "entrando" : ""}">
+          ${livres.map(i => `<button class="chip-ordem" data-i="${i}">${esc(q.partesEmb[i])}</button>`).join("")}
+        </div>
+        <button class="btn btn-primario btn-bloco" id="btn-conferir" ${livres.length ? "disabled" : ""}>Conferir ✓</button>`;
+      area.querySelectorAll(".ordem-banco .chip-ordem").forEach(b => (b.onclick = () => { escolhidas.push(Number(b.dataset.i)); U.som.clique(); desenhar(escolhidas.length - 1); }));
+      area.querySelectorAll(".ordem-linha .chip-ordem").forEach(b => (b.onclick = () => { escolhidas.splice(Number(b.dataset.pos), 1); desenhar(); }));
+      const conferir = document.getElementById("btn-conferir");
+      conferir.onclick = () => conferirOrdem(escolhidas.map(i => q.partesEmb[i]), conferir);
+      if (!livres.length) conferir.focus({ preventScroll: true });
+      primeira = false;
+    };
+    desenhar();
+  }
+
+  function conferirOrdem(resposta, botao) {
+    if (E.respondida) return;
+    E.respondida = true;
+    const q = E.fila[E.idx];
+    const area = document.getElementById("area-ordem");
+    area.querySelectorAll("button").forEach(b => (b.disabled = true));
+    const norm = a => a.join(" ").toLowerCase().replace(/\s+/g, " ").trim();
+    const certa = fraseOrdem(q.partes, q.fim);
+    const linha = document.getElementById("ordem-linha");
+    botao.remove();
+    if (norm(resposta) === norm(q.partes)) {
+      linha.classList.add("certa");
+      const bonus = acerto(100, linha);
+      if (P.tirarDoCaderno(q.k)) E.cadernoLimpos++;
+      feedback(true, `🎉 Acertou! <span class="ganho">+${100 + bonus}</span>${bonus ? ` <small>🔥 bônus de sequência</small>` : ""}`, q.exp || certa);
+    } else {
+      linha.classList.add("errada");
+      erro({ p: q.p, certa, exp: q.exp }, q);
+      feedback(false, `😅 Quase! O certo é: <b>${esc(certa)}</b>`, q.exp && q.exp !== certa ? q.exp : "");
+    }
   }
 
   // ---------- múltipla escolha / V ou F ----------
@@ -453,7 +515,7 @@ const Jogo = (() => {
   document.addEventListener("keydown", e => {
     if (document.body.dataset.tela !== "jogo" || document.querySelector(".modal-fundo")) return;
     if (e.key === "Enter") {
-      const b = document.getElementById("btn-proxima") || document.getElementById("btn-item");
+      const b = document.getElementById("btn-proxima") || document.getElementById("btn-item") || document.querySelector("#btn-conferir:not([disabled])");
       if (b && document.activeElement !== b) { e.preventDefault(); b.click(); }
       return;
     }
