@@ -99,7 +99,7 @@ function estrelasHTML(qtd, tamanho = "") {
 
 function cartaoUnidade(u, { comToggle = false } = {}) {
   const est = P.estrelasSalvas()[`u:${u.id}`] || 0;
-  const nP = (u.perguntas || []).length;
+  const nP = C.qtdPerguntas(u);
   const nF = (u.fotos || []).length;
   const sel = C.estaSelecionada(u.id);
   return `
@@ -137,7 +137,7 @@ Telas.inicio = () => {
   const sel = C.selecionadas();
   const cad = P.caderno().length;
   const med = Object.keys(P.medalhasGanhas()).length;
-  const totalPerg = sel.reduce((s, u) => s + (u.perguntas || []).length, 0);
+  const totalPerg = sel.reduce((s, u) => s + C.qtdPerguntas(u), 0);
   const frases = [
     `Bora treinar, ${esc(p.nome)}? 💪`,
     "Cada acerto te deixa mais perto do próximo nível! 🚀",
@@ -238,7 +238,7 @@ Telas.biblioteca = () => {
 Telas.unidade = ({ id, aba = "resumo" }) => {
   const u = C.porId(id);
   if (!u) return App.render("biblioteca");
-  const nP = (u.perguntas || []).length;
+  const nP = C.qtdPerguntas(u);
   const fotos = u.fotos || [];
   const rec = P.recordes();
   const est = P.estrelasSalvas();
@@ -275,7 +275,18 @@ Telas.unidade = ({ id, aba = "resumo" }) => {
           <span class="oj-rec">${rec["r:" + u.id] ? `<small>🏆 ${rec["r:" + u.id]}</small>` : ""}</span>
         </button>
       </div>
-      <p class="dica-topo">Esta unidade tem ${nP} perguntas.</p>`;
+      ${nP
+        ? `<p class="dica-topo">Esta unidade tem ${nP} perguntas${C.perguntasAutomaticas(u) ? " ✨ geradas do resumo" : ""}.</p>`
+        : `<div class="cartao-vidro sem-perguntas">
+             <h3>📝 Ainda sem perguntas</h3>
+             <p>Para jogar com esta unidade, escolha um jeito:</p>
+             <ul>
+               <li>✨ <b>Gerar do resumo:</b> no editor, escreva linhas como <code>dog = cachorro</code> ou destaque palavras com <code>**negrito**</code>, e toque em <b>✨ Gerar do resumo</b>.</li>
+               <li>✏️ <b>Criar à mão</b> no editor.</li>
+               <li>📸 <b>Pedir ao Claude:</b> mande as fotos com o texto do <i>como-pedir-conteudo-novo.txt</i> e importe o pacote.</li>
+             </ul>
+             <button class="btn btn-primario btn-bloco" data-ir="editor" data-params='${esc(JSON.stringify({ id: u.id }))}'>✏️ Abrir no editor</button>
+           </div>`}`;
   }
 
   App.el.innerHTML = `

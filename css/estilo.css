@@ -288,6 +288,7 @@ button:disabled { cursor: not-allowed; }
   border: 1px solid color-mix(in srgb, var(--cor) 50%, transparent); transition: transform 0.15s;
 }
 .opcao-jogo:hover:not(:disabled) { transform: scale(1.02); }
+.opcao-jogo:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.6); }
 .opcao-jogo > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
 .opcao-jogo b { font: 800 1.2rem var(--fonte-titulo); }
 .opcao-jogo small { color: var(--suave); font-weight: 700; }
@@ -374,6 +375,11 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .ii-foto input { position: absolute; top: 3px; left: 3px; }
 .ii-foto input:not(:checked) + img { opacity: 0.3; filter: grayscale(1); }
 .linha-check { margin-top: 6px; }
+
+/* sem perguntas */
+.sem-perguntas ul { display: grid; gap: 8px; margin: 10px 0 4px 18px; line-height: 1.45; }
+.sem-perguntas p { color: var(--suave); font-weight: 700; }
+.ii-aviso { display: block; margin: 8px 0 0 30px; color: var(--amarelo); font-weight: 800; }
 
 /* editor */
 .lista-fotos-ed { display: grid; gap: 10px; }

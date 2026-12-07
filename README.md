@@ -28,6 +28,8 @@ O progresso e o conteúdo importado ficam guardados **no navegador do aparelho**
 
 Também dá para **criar** e **editar** unidades direto no app (➕ Criar unidade / ✏️).
 
+**Perguntas automáticas:** se uma unidade não tiver perguntas, o app gera a partir do resumo. Escreva linhas como `- dog = cachorro` (ótimo para vocabulário) e destaque palavras com `**negrito**` ou `==marca-texto==`. No editor, o botão **✨ Gerar do resumo** cria as perguntas para você revisar. Fotos sozinhas não viram perguntas: para isso, mande as fotos para o Claude.
+
 ## Formato do pacote de conteúdo (.json)
 
 ```json
@@ -74,5 +76,6 @@ Regras:
 - `js/dados-base.js`: o conteúdo que já vem no jogo (5º ano, Geografia)
 - `js/app.js`: navegação e telas principais
 - `js/conteudo.js`: Área de Conteúdo (importar, criar, editar, backup)
+- `js/gerador.js`: cria perguntas automáticas a partir do resumo
 - `js/jogo.js`: o jogo (partida, Modo Prova, Relâmpago, Caderno de Erros)
 - `js/fotos-base.js` e `fotos/`: fotos do livro usadas no conteúdo base. **Não vão para o GitHub** (são de um livro didático); ficam só no zip e no arquivo único. Sem eles, o jogo funciona normalmente, só sem as fotos do conteúdo base.

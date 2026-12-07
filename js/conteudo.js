@@ -43,8 +43,13 @@ const C = (() => {
 
   const anos = () => [...new Set(visiveis().map(u => u.ano))].sort((a, b) => a - b);
 
+  // Perguntas da unidade; se não tiver nenhuma, gera a partir do resumo.
+  const listaPerguntas = u => ((u.perguntas && u.perguntas.length) ? u.perguntas : Gerador.gerar(u.resumo));
+  const qtdPerguntas = u => listaPerguntas(u).length;
+  const perguntasAutomaticas = u => !(u.perguntas && u.perguntas.length) && qtdPerguntas(u) > 0;
+
   function perguntasDe(u) {
-    return (u.perguntas || []).map(q => ({
+    return listaPerguntas(u).map(q => ({
       ...q, uid: u.id, unidade: u.titulo, cor: u.cor, icone: u.icone,
       k: U.hash(u.id + "|" + q.p)
     }));
@@ -52,7 +57,8 @@ const C = (() => {
 
   return {
     carregar, todas, porId, ocultas, visiveis, alternarOculta,
-    selecionadas, estaSelecionada, definirSelecao, alternarSelecao, anos, perguntasDe
+    selecionadas, estaSelecionada, definirSelecao, alternarSelecao, anos, perguntasDe,
+    qtdPerguntas, perguntasAutomaticas
   };
 })();
 
@@ -143,7 +149,7 @@ Telas.conteudo = () => {
             <span class="lc-icone">${esc(u.icone)}</span>
             <div class="lc-info">
               <b>${esc(u.titulo)}</b>
-              <small>${esc(u.materia)} · 📝 ${(u.perguntas || []).length} · 📷 ${(u.fotos || []).length} · ${u.resumo ? "📖 resumo" : "sem resumo"}</small>
+              <small>${esc(u.materia)} · 📝 ${C.qtdPerguntas(u)}${C.perguntasAutomaticas(u) ? " ✨auto" : ""} · 📷 ${(u.fotos || []).length} · ${u.resumo ? "📖 resumo" : "sem resumo"}</small>
               <small class="selo-origem">${origemTxt[u.origem] || ""}${ocultas.includes(u.id) ? " · escondida" : ""}</small>
             </div>
             <div class="lc-acoes">
@@ -218,6 +224,7 @@ async function importarPacote() {
             <label><input type="checkbox" data-parte="resumo" data-i="${i}" ${u.resumo ? "checked" : "disabled"}> 📖 Resumo</label>
             <label><input type="checkbox" data-parte="fotos" data-i="${i}" ${u.fotos.length ? "checked" : "disabled"}> 📷 Fotos (${u.fotos.length})</label>
             <label><input type="checkbox" data-parte="perguntas" data-i="${i}" ${u.perguntas.length ? "checked" : "disabled"}> 📝 Perguntas (${u.perguntas.length}${nS ? `, ${nS} de classificar` : ""})</label>
+            ${u.perguntas.length ? "" : `<small class="ii-aviso">${Gerador.gerar(u.resumo).length ? `✨ Sem perguntas no pacote: o jogo vai gerar ${Gerador.gerar(u.resumo).length} a partir do resumo.` : "⚠️ Sem perguntas e sem resumo para gerar."}</small>`}
           </div>
           ${u.fotos.length ? `<div class="ii-fotos">${u.fotos.map((f, j) => `
             <label class="ii-foto" title="${esc(f.legenda)}">
@@ -377,11 +384,12 @@ Telas.editor = ({ id }) => {
     </div>
 
     <div class="cartao-vidro form">
-      <h3>📝 Perguntas (${r.perguntas.length})</h3>
+      <div class="secao-topo"><h3>📝 Perguntas (${r.perguntas.length})</h3><button class="btn btn-vidro btn-peq" id="ed-gerar">✨ Gerar do resumo</button></div>
+      <p class="pequeno">O botão ✨ cria perguntas a partir do resumo: use <code>palavra = significado</code> (ótimo para vocabulário) e destaque palavras com <code>**negrito**</code> ou <code>==marca-texto==</code>. Depois é só revisar.</p>
       <div class="lista-perguntas-ed">
         ${r.perguntas.map((q, i) => `
           <div class="pergunta-ed">
-            <span class="tipo-q t-${q.tipo}">${tipoNome[q.tipo]}</span>
+            <span class="tipo-q t-${q.tipo}">${tipoNome[q.tipo]}${q.auto ? " ✨" : ""}</span>
             <p>${esc(q.p)}</p>
             <div class="pe-acoes">
               <button class="btn-icone peq" data-pq="editar" data-i="${i}" title="Editar">✏️</button>
@@ -463,6 +471,19 @@ Telas.editor = ({ id }) => {
       if (q) { r.perguntas[i] = q; redesenhar(); }
     }
   }));
+  document.getElementById("ed-gerar").onclick = () => {
+    lerCampos();
+    const novas = Gerador.gerar(r.resumo).filter(q => !r.perguntas.some(x => x.p === q.p));
+    if (!novas.length) {
+      return U.avisar("✨ Nada para gerar", r.perguntas.length && Gerador.gerar(r.resumo).length
+        ? "As perguntas do resumo já estão na lista."
+        : "Escreva no resumo linhas como <code>dog = cachorro</code> ou destaque palavras com <code>**negrito**</code> ou <code>==marca-texto==</code>. Exemplo:<br><br><code>- **apple** = maçã</code><br><code>- O Sol é uma **estrela**.</code>");
+    }
+    r.perguntas.push(...novas.map(q => ({ ...q })));
+    U.som.acerto();
+    U.toast(`${novas.length} perguntas criadas! Revise e apague as que não gostar.`, "✨");
+    redesenhar();
+  };
   document.getElementById("ed-cancelar").onclick = async () => {
     if (await U.confirmar("Sair sem salvar as mudanças?", "Sair", "Continuar editando")) {
       rascunho = null;
@@ -473,6 +494,15 @@ Telas.editor = ({ id }) => {
     lerCampos();
     if (!r.titulo) return U.toast("Dê um título para a unidade.", "☝️");
     if (!r.materia) r.materia = "Geral";
+    if (!r.perguntas.length) {
+      const geradas = Gerador.gerar(r.resumo);
+      if (geradas.length) {
+        r.perguntas = geradas.map(q => ({ ...q }));
+        U.toast(`Criei ${geradas.length} perguntas a partir do resumo. ✨`, "✨");
+      } else if (!await U.confirmar("Esta unidade está <b>sem perguntas</b>, então ainda não dá para jogar com ela. Salvar mesmo assim?<br><br>Dica: escreva um resumo com <code>palavra = significado</code> ou palavras em <code>**negrito**</code> e toque em ✨ Gerar do resumo.", "Salvar assim", "Voltar")) {
+        return;
+      }
+    }
     const { _para, origem, ...dados } = r;
     const ehBase = CONTEUDO_BASE.unidades.some(b => b.id === dados.id);
     await Armazem.salvarUnidade({ ...dados, origem: ehBase ? "base-editada" : (origem === "importada" ? "importada" : "criada") });
