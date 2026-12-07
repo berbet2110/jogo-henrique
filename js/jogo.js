@@ -1,386 +1,356 @@
-// Lógica do jogo "Desafio do Henrique"
-(() => {
-  const app = document.getElementById("app");
-  const PERGUNTAS_POR_TEMA = 10;
-  const PERGUNTAS_MODO_PROVA = 20;
-  const ITENS_POR_RODADA_SORT = 6;
-  const CHAVE_RECORDES = "jh-recordes";
-  const CHAVE_SOM = "jh-som";
+// Motor do jogo: partida normal, Modo Prova, Relâmpago e Caderno de Erros.
+const Jogo = (() => {
+  const ITENS_SORT = 6;
+  const TEMPO_RAIO = 60;
+  let E = null;          // estado da partida
+  let R = null;          // resultado da última partida
+  let relogio = null;
 
-  const MODO_PROVA = {
-    nome: "Modo Prova",
-    icone: "📝",
-    cor: "#7c3aed",
-    descricao: "Perguntas misturadas de todas as unidades, como na prova!"
-  };
-
-  let estado = null;
-  let somLigado = localStorage.getItem(CHAVE_SOM) !== "off";
-
-  // ---------- utilidades ----------
-  function embaralhar(lista) {
-    const a = lista.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
+  function pararRelogio() {
+    if (relogio) clearInterval(relogio);
+    relogio = null;
   }
 
-  function lerRecordes() {
-    try { return JSON.parse(localStorage.getItem(CHAVE_RECORDES)) || {}; }
-    catch { return {}; }
-  }
-
-  function salvarRecorde(chave, pontos) {
-    const r = lerRecordes();
-    const novo = !r[chave] || pontos > r[chave];
-    if (novo) {
-      r[chave] = pontos;
-      localStorage.setItem(CHAVE_RECORDES, JSON.stringify(r));
-    }
-    return novo;
-  }
-
-  // ---------- sons ----------
-  let audioCtx = null;
-  function tocar(notas) {
-    if (!somLigado) return;
-    try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      let t = audioCtx.currentTime;
-      for (const [freq, dur, tipo] of notas) {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = tipo || "sine";
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.18, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        osc.connect(gain).connect(audioCtx.destination);
-        osc.start(t);
-        osc.stop(t + dur);
-        t += dur * 0.8;
-      }
-    } catch { /* sem som, tudo bem */ }
-  }
-  const somAcerto = () => tocar([[660, 0.12], [880, 0.2]]);
-  const somErro = () => tocar([[220, 0.25, "square"]]);
-  const somFim = () => tocar([[523, 0.15], [659, 0.15], [784, 0.15], [1047, 0.35]]);
-
-  // ---------- montagem da partida ----------
-  function prepararPergunta(q) {
+  function preparar(q) {
     if (q.tipo === "mc") {
       const certa = q.ops[0];
-      const ops = embaralhar(q.ops);
+      const ops = U.embaralhar(q.ops);
       return { ...q, opsEmb: ops, certa: ops.indexOf(certa) };
     }
-    if (q.tipo === "vf") {
-      return { ...q, opsEmb: ["✅ Verdadeiro", "❌ Falso"], certa: q.v ? 0 : 1 };
-    }
-    // sort
-    return { ...q, itensEmb: embaralhar(q.itens).slice(0, ITENS_POR_RODADA_SORT) };
+    if (q.tipo === "vf") return { ...q, opsEmb: ["Verdadeiro", "Falso"], certa: q.v ? 0 : 1 };
+    return { ...q, itensEmb: U.embaralhar(q.itens).slice(0, ITENS_SORT) };
   }
 
-  function montarFila(chaveTema) {
-    let pool, total, qtdSort;
-    if (chaveTema === "prova") {
-      pool = Object.values(TEMAS).flatMap(t => t.perguntas.map(q => ({ ...q, tema: t.nome })));
-      total = PERGUNTAS_MODO_PROVA;
-      qtdSort = 2;
-    } else {
-      const t = TEMAS[chaveTema];
-      pool = t.perguntas.map(q => ({ ...q, tema: t.nome }));
-      total = PERGUNTAS_POR_TEMA;
-      qtdSort = 1;
-    }
-    const sorts = embaralhar(pool.filter(q => q.tipo === "sort")).slice(0, qtdSort);
-    const outras = embaralhar(pool.filter(q => q.tipo !== "sort")).slice(0, total - sorts.length);
-    const fila = embaralhar(outras);
-    // coloca as rodadas de classificar espalhadas pela segunda metade
+  function montarFila(pool, total, qtdSort) {
+    const sorts = U.embaralhar(pool.filter(q => q.tipo === "sort")).slice(0, qtdSort);
+    const outras = U.embaralhar(pool.filter(q => q.tipo !== "sort")).slice(0, Math.max(0, total - sorts.length));
+    const fila = outras.slice();
     sorts.forEach((s, i) => {
       const meio = Math.floor(fila.length / 2);
       const pos = meio + Math.floor(((i + Math.random()) / sorts.length) * (fila.length - meio + 1));
       fila.splice(Math.min(pos, fila.length), 0, s);
     });
-    return fila.map(prepararPergunta);
+    return fila.map(preparar);
   }
 
-  function infoTema(chave) {
-    return chave === "prova" ? MODO_PROVA : TEMAS[chave];
-  }
+  function iniciarModo(modo, opts = {}) {
+    let pool = [], cfg;
+    if (modo === "unidade") {
+      const u = C.porId(opts.uid);
+      if (!u) return;
+      pool = C.perguntasDe(u);
+      cfg = { titulo: u.titulo, icone: u.icone, cor: u.cor, chave: "u:" + u.id, total: 10, qtdSort: 1, unidadesIds: [u.id] };
+    } else if (modo === "prova") {
+      const sel = C.selecionadas();
+      pool = sel.flatMap(C.perguntasDe);
+      cfg = { titulo: "Modo Prova", icone: "🎓", cor: "#7c5cff", chave: "prova", total: 20, qtdSort: Math.min(2, sel.length), unidadesIds: sel.map(u => u.id) };
+    } else if (modo === "relampago") {
+      const us = opts.uid ? [C.porId(opts.uid)].filter(Boolean) : C.selecionadas();
+      pool = us.flatMap(C.perguntasDe).filter(q => q.tipo !== "sort");
+      cfg = { titulo: "Relâmpago", icone: "⚡", cor: "#ffc61a", chave: opts.uid ? "r:" + opts.uid : "relampago", unidadesIds: us.map(u => u.id) };
+    } else if (modo === "caderno") {
+      pool = P.caderno();
+      cfg = { titulo: "Caderno de Erros", icone: "📕", cor: "#ff5c7a", chave: null, total: 10, qtdSort: 0, unidadesIds: [] };
+      if (!pool.length) {
+        U.avisar("📕 Caderno vazio!", "Quando você errar uma pergunta, ela vem pra cá para você treinar de novo. Por enquanto, nenhum erro guardado. 🎉");
+        return;
+      }
+    }
+    if (!pool.length) {
+      U.avisar("Sem perguntas", modo === "unidade" ? "Essa unidade ainda não tem perguntas." : "Escolha na Biblioteca pelo menos uma unidade <b>Na prova</b>.");
+      return;
+    }
 
-  // ---------- telas ----------
-  function botaoSom() {
-    return `<button class="btn-icone" id="btn-som" aria-label="Ligar ou desligar o som">${somLigado ? "🔊" : "🔇"}</button>`;
-  }
-
-  function ligarBotaoSom() {
-    const b = document.getElementById("btn-som");
-    if (!b) return;
-    b.onclick = () => {
-      somLigado = !somLigado;
-      localStorage.setItem(CHAVE_SOM, somLigado ? "on" : "off");
-      b.textContent = somLigado ? "🔊" : "🔇";
-      if (somLigado) somAcerto();
+    E = {
+      modo, ...cfg,
+      fila: modo === "relampago" ? U.embaralhar(pool).map(preparar) : montarFila(pool, cfg.total, cfg.qtdSort),
+      pool,
+      idx: 0, pontos: 0, acertos: 0, total: 0, sequencia: 0, melhorSequencia: 0,
+      erros: [], cadernoLimpos: 0, respondida: false, sortIdx: 0, sortAcertos: 0,
+      tempo: TEMPO_RAIO
     };
+    App.ir("jogo");
+    App.aoSair = () => { pararRelogio(); E = null; };
+    if (modo === "relampago") contagem();
   }
 
-  function cartaoTema(chave, t, recorde) {
-    return `
-      <button class="cartao-tema" data-tema="${chave}" style="--cor:${t.cor}">
-        <span class="cartao-icone">${t.icone}</span>
-        <span class="cartao-nome">${t.nome}</span>
-        <span class="cartao-desc">${t.descricao}</span>
-        <span class="cartao-recorde">${recorde ? `🏆 Recorde: ${recorde} pts` : "Ainda não jogado"}</span>
-      </button>`;
-  }
-
-  function telaInicio() {
-    estado = null;
-    const r = lerRecordes();
-    const cartoes = Object.entries(TEMAS).map(([k, t]) => cartaoTema(k, t, r[k])).join("");
-    app.innerHTML = `
-      <section class="tela tela-inicio">
-        <div class="topo">${botaoSom()}</div>
-        <div class="mascote" aria-hidden="true">🧭</div>
-        <h1>Desafio do Henrique</h1>
-        <p class="subtitulo">Escolha uma unidade e mostre o que você sabe!</p>
-        <div class="grade-temas">
-          ${cartoes}
-          ${cartaoTema("prova", MODO_PROVA, r.prova)}
-        </div>
-        <div class="como-jogar">
-          <strong>Como jogar:</strong> cada acerto vale <b>100 pontos</b>.
-          Acertos seguidos dão bônus 🔥. No fim, você vê as estrelas ⭐ e revisa o que errou.
-        </div>
-      </section>`;
-    ligarBotaoSom();
-    app.querySelectorAll(".cartao-tema").forEach(b => {
-      b.onclick = () => iniciar(b.dataset.tema);
-    });
-  }
-
-  function iniciar(chaveTema) {
-    estado = {
-      tema: chaveTema,
-      fila: montarFila(chaveTema),
-      idx: 0,
-      pontos: 0,
-      acertos: 0,
-      total: 0,
-      sequencia: 0,
-      melhorSequencia: 0,
-      erros: [],
-      sortIdx: 0,
-      respondida: false
-    };
-    telaPergunta();
-  }
-
-  function cabecalhoJogo() {
-    const t = infoTema(estado.tema);
-    const n = estado.fila.length;
-    const pct = (estado.idx / n) * 100;
-    return `
-      <div class="barra-topo">
-        <button class="btn-icone" id="btn-sair" aria-label="Sair">✕</button>
-        <div class="placar">
-          <span>${t.icone} ${estado.idx + 1}/${n}</span>
-          <span class="pontos" id="pontos">${estado.pontos} pts</span>
-          <span class="fogo ${estado.sequencia >= 2 ? "ativo" : ""}" id="fogo">🔥 ${estado.sequencia}</span>
-        </div>
-        ${botaoSom()}
-      </div>
-      <div class="estrada" aria-hidden="true">
-        <div class="estrada-preenchida" style="width:${pct}%"></div>
-        <span class="carrinho" style="left:${pct}%">🚙</span>
-        <span class="bandeira">🏁</span>
-      </div>`;
-  }
-
-  function ligarCabecalho() {
-    ligarBotaoSom();
-    document.getElementById("btn-sair").onclick = () => {
-      if (confirm("Quer mesmo sair? Você vai perder o progresso desta partida.")) telaInicio();
-    };
-  }
-
-  function telaPergunta() {
-    const q = estado.fila[estado.idx];
-    estado.respondida = false;
-    estado.sortIdx = 0;
-    estado.sortAcertos = 0;
-    const t = infoTema(estado.tema);
+  // ---------- tela de pergunta ----------
+  Telas.jogo = () => {
+    if (!E) return App.render("inicio");
+    const q = E.fila[E.idx];
+    E.respondida = false;
+    E.sortIdx = 0;
+    E.sortAcertos = 0;
+    const raio = E.modo === "relampago";
+    const n = E.fila.length;
+    const pct = raio ? (E.tempo / TEMPO_RAIO) * 100 : (E.idx / n) * 100;
 
     let corpo;
     if (q.tipo === "sort") {
       corpo = `<div id="area-sort"></div>`;
     } else {
-      const letras = ["A", "B", "C", "D"];
       corpo = `
         <div class="opcoes ${q.tipo === "vf" ? "opcoes-vf" : ""}">
           ${q.opsEmb.map((o, i) => `
-            <button class="opcao" data-i="${i}">
-              ${q.tipo === "mc" ? `<span class="letra">${letras[i]}</span>` : ""}
-              <span>${o}</span>
+            <button class="opcao" data-i="${i}" style="--d:${i * 60}ms">
+              ${q.tipo === "mc" ? `<span class="letra">${"ABCD"[i]}</span>` : `<span class="letra">${i === 0 ? "✓" : "✗"}</span>`}
+              <span class="opcao-texto">${esc(o)}</span>
             </button>`).join("")}
         </div>`;
     }
 
-    app.innerHTML = `
-      <section class="tela tela-jogo" style="--cor:${t.cor}">
-        ${cabecalhoJogo()}
-        <div class="cartao-pergunta">
-          <span class="etiqueta">${q.tipo === "sort" ? "🧩 Classifique" : q.tipo === "vf" ? "🤔 Verdadeiro ou falso?" : q.tema}</span>
-          <h2 class="pergunta">${q.p}</h2>
+    App.el.innerHTML = `
+      <section class="tela-jogo" style="--cor:${esc(E.cor)}">
+        <div class="jogo-topo">
+          <button class="btn-icone" id="btn-sair" aria-label="Sair">✕</button>
+          <div class="placar">
+            <span class="pill">${esc(E.icone)} ${raio ? `<b id="tempo">${E.tempo}s</b>` : `${E.idx + 1}/${n}`}</span>
+            <span class="pill pontos" id="pontos">${E.pontos}</span>
+            <span class="pill fogo ${E.sequencia >= 2 ? "ativo" : ""}" id="fogo">🔥 ${E.sequencia}</span>
+          </div>
+          ${App.botaoSom()}
+        </div>
+        <div class="trilha ${raio ? "trilha-tempo" : ""}">
+          <div class="trilha-cheia" id="trilha" style="width:${pct}%"></div>
+          ${raio ? "" : `<span class="foguete" style="left:${pct}%">🚀</span><span class="chegada">🏁</span>`}
+        </div>
+        <div class="cartao-pergunta" id="cartao">
+          <div class="cp-etiquetas">
+            <span class="etiqueta">${q.tipo === "sort" ? "🧩 Classifique" : q.tipo === "vf" ? "🤔 Verdadeiro ou falso?" : "❓ Escolha a certa"}</span>
+            ${q.unidade && E.modo !== "unidade" ? `<span class="etiqueta clara" style="--c:${esc(q.cor || E.cor)}">${esc(q.icone || "")} ${esc(q.unidade)}</span>` : ""}
+          </div>
+          <h2 class="pergunta">${esc(q.p)}</h2>
           ${corpo}
           <div class="feedback" id="feedback" aria-live="polite"></div>
         </div>
       </section>`;
-    ligarCabecalho();
+    App.ligar();
+    document.getElementById("btn-sair").onclick = async () => {
+      const pausar = raio && relogio;
+      if (pausar) pararRelogio();
+      if (await U.confirmar("Sair da partida? Você vai perder o progresso dela.", "Sair", "Continuar")) {
+        E = null;
+        App.voltar();
+      } else if (pausar) {
+        rodarRelogio();
+      }
+    };
+    if (q.tipo === "sort") mostrarItemSort();
+    else App.el.querySelectorAll(".opcao").forEach(b => (b.onclick = () => responder(Number(b.dataset.i), b)));
+  };
 
-    if (q.tipo === "sort") {
-      mostrarItemSort();
-    } else {
-      app.querySelectorAll(".opcao").forEach(b => {
-        b.onclick = () => responder(Number(b.dataset.i));
-      });
+  // ---------- pontuação ----------
+  function acerto(valor, botao) {
+    E.acertos++;
+    E.total++;
+    E.sequencia++;
+    E.melhorSequencia = Math.max(E.melhorSequencia, E.sequencia);
+    const bonus = valor >= 100 ? Math.min(E.sequencia - 1, 5) * 20 : 0;
+    E.pontos += valor + bonus;
+    atualizarPlacar(true);
+    if (botao) {
+      const r = botao.getBoundingClientRect();
+      U.particulas(r.left + r.width / 2, r.top + r.height / 2);
     }
-  }
-
-  function registrarAcerto(valor) {
-    estado.acertos++;
-    estado.total++;
-    estado.sequencia++;
-    estado.melhorSequencia = Math.max(estado.melhorSequencia, estado.sequencia);
-    const bonus = Math.min(estado.sequencia - 1, 5) * 20;
-    const ganho = valor + (valor >= 100 ? bonus : 0);
-    estado.pontos += ganho;
-    atualizarPlacar(ganho);
-    somAcerto();
+    if (E.sequencia >= 3 && valor >= 100) {
+      U.som.combo();
+      mostrarCombo();
+    } else {
+      U.som.acerto();
+    }
     return bonus;
   }
 
-  function registrarErro(registro) {
-    estado.total++;
-    estado.sequencia = 0;
-    estado.erros.push(registro);
-    atualizarPlacar(0);
-    somErro();
+  function erro(registro, q) {
+    E.total++;
+    E.sequencia = 0;
+    if (registro) E.erros.push(registro);
+    if (q) P.adicionarAoCaderno(q);
+    atualizarPlacar(false);
+    U.som.erro();
+    const c = document.getElementById("cartao");
+    if (c) { c.classList.remove("tremer"); void c.offsetWidth; c.classList.add("tremer"); }
   }
 
-  function atualizarPlacar(ganho) {
+  function atualizarPlacar(ganhou) {
     const p = document.getElementById("pontos");
     const f = document.getElementById("fogo");
     if (p) {
-      p.textContent = `${estado.pontos} pts`;
-      if (ganho) {
-        p.classList.remove("pulo");
-        void p.offsetWidth;
-        p.classList.add("pulo");
-      }
+      p.textContent = E.pontos;
+      if (ganhou) { p.classList.remove("pulo"); void p.offsetWidth; p.classList.add("pulo"); }
     }
     if (f) {
-      f.textContent = `🔥 ${estado.sequencia}`;
-      f.classList.toggle("ativo", estado.sequencia >= 2);
+      f.textContent = `🔥 ${E.sequencia}`;
+      f.classList.toggle("ativo", E.sequencia >= 2);
     }
   }
 
-  function responder(i) {
-    if (estado.respondida) return;
-    estado.respondida = true;
-    const q = estado.fila[estado.idx];
-    const botoes = app.querySelectorAll(".opcao");
+  function mostrarCombo() {
+    const c = document.getElementById("cartao");
+    if (!c) return;
+    const el = document.createElement("div");
+    el.className = "combo-pop";
+    const textos = { 3: "COMBO x3!", 5: "EM CHAMAS!", 7: "INCRÍVEL!", 10: "IMPARÁVEL!" };
+    el.textContent = textos[E.sequencia] || `COMBO x${E.sequencia}!`;
+    c.appendChild(el);
+    setTimeout(() => el.remove(), 1100);
+  }
+
+  // ---------- múltipla escolha / V ou F ----------
+  function responder(i, botao) {
+    if (E.respondida) return;
+    E.respondida = true;
+    const q = E.fila[E.idx];
+    const botoes = App.el.querySelectorAll(".opcao");
     botoes.forEach(b => (b.disabled = true));
     botoes[q.certa].classList.add("certa");
+    const acertou = i === q.certa;
 
-    let titulo;
-    if (i === q.certa) {
-      const bonus = registrarAcerto(100);
-      titulo = `🎉 Acertou! +${100 + bonus} pts${bonus ? ` <small>(🔥 bônus de sequência)</small>` : ""}`;
+    if (acertou) {
+      const bonus = acerto(100, botao);
+      if (P.tirarDoCaderno(q.k)) E.cadernoLimpos++;
+      if (E.modo === "relampago") return proximaRaio();
+      feedback(true, `🎉 Acertou! <span class="ganho">+${100 + bonus}</span>${bonus ? ` <small>🔥 bônus de sequência</small>` : ""}`, q.exp);
     } else {
-      botoes[i].classList.add("errada");
-      registrarErro({ p: q.p, certa: q.opsEmb[q.certa].replace(/^[✅❌]\s*/, ""), exp: q.exp });
-      titulo = `😅 Quase! A resposta certa é: <b>${q.opsEmb[q.certa]}</b>`;
+      botao.classList.add("errada");
+      erro({ p: q.p, certa: q.opsEmb[q.certa], exp: q.exp }, q);
+      if (E.modo === "relampago") {
+        E.tempo = Math.max(0, E.tempo - 3);
+        mostrarPenalidade();
+        return proximaRaio();
+      }
+      feedback(false, `😅 Quase! A certa é: <b>${esc(q.opsEmb[q.certa])}</b>`, q.exp);
     }
-    mostrarFeedback(i === q.certa, titulo, q.exp);
   }
 
-  function mostrarFeedback(acertou, titulo, exp) {
+  function feedback(acertou, titulo, exp) {
     const fb = document.getElementById("feedback");
-    const ultima = estado.idx === estado.fila.length - 1;
+    const ultima = E.idx === E.fila.length - 1;
     fb.className = `feedback mostrar ${acertou ? "ok" : "erro"}`;
     fb.innerHTML = `
       <p class="fb-titulo">${titulo}</p>
-      <p class="fb-exp">💡 ${exp}</p>
-      <button class="btn-principal" id="btn-proxima">${ultima ? "Ver resultado 🏁" : "Próxima ➜"}</button>`;
+      ${exp ? `<p class="fb-exp">💡 ${esc(exp)}</p>` : ""}
+      <button class="btn btn-primario btn-bloco" id="btn-proxima">${ultima ? "Ver resultado 🏁" : "Próxima ➜"}</button>`;
     const btn = document.getElementById("btn-proxima");
     btn.onclick = proxima;
     btn.focus({ preventScroll: true });
-    fb.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setTimeout(() => fb.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
   }
 
   function proxima() {
-    estado.idx++;
-    if (estado.idx >= estado.fila.length) telaFim();
-    else telaPergunta();
+    E.idx++;
+    if (E.idx >= E.fila.length) terminar();
+    else App.render("jogo");
   }
 
-  // ---------- rodada de classificar ----------
+  // ---------- relâmpago ----------
+  function contagem() {
+    const ov = document.createElement("div");
+    ov.className = "contagem";
+    document.body.appendChild(ov);
+    let n = 3;
+    const passo = () => {
+      if (!E) { ov.remove(); return; }
+      if (n < 0) { ov.remove(); rodarRelogio(); return; }
+      ov.innerHTML = `<span>${n > 0 ? n : "JÁ!"}</span>`;
+      n > 0 ? U.som.tique() : U.som.combo();
+      n--;
+      setTimeout(passo, n < 0 ? 500 : 750);
+    };
+    passo();
+  }
+
+  function rodarRelogio() {
+    pararRelogio();
+    relogio = setInterval(() => {
+      if (!E) return pararRelogio();
+      E.tempo--;
+      const t = document.getElementById("tempo");
+      const tr = document.getElementById("trilha");
+      if (t) t.textContent = E.tempo + "s";
+      if (tr) { tr.style.width = (E.tempo / TEMPO_RAIO) * 100 + "%"; tr.classList.toggle("perigo", E.tempo <= 10); }
+      if (E.tempo <= 10 && E.tempo > 0) U.som.tique();
+      if (E.tempo <= 0) { pararRelogio(); terminar(); }
+    }, 1000);
+  }
+
+  function mostrarPenalidade() {
+    const t = document.getElementById("tempo");
+    if (!t) return;
+    t.textContent = E.tempo + "s";
+    const el = document.createElement("span");
+    el.className = "penalidade";
+    el.textContent = "-3s";
+    t.parentElement.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  function proximaRaio() {
+    setTimeout(() => {
+      if (!E || E.modo !== "relampago") return;
+      if (E.tempo <= 0) { pararRelogio(); return terminar(); }
+      E.idx++;
+      if (E.idx >= E.fila.length) {
+        E.fila = U.embaralhar(E.pool).map(preparar);
+        E.idx = 0;
+      }
+      App.render("jogo");
+    }, 550);
+  }
+
+  // ---------- classificar ----------
   function mostrarItemSort() {
-    const q = estado.fila[estado.idx];
+    const q = E.fila[E.idx];
     const area = document.getElementById("area-sort");
-    const item = q.itensEmb[estado.sortIdx];
-    estado.respondida = false;
+    const item = q.itensEmb[E.sortIdx];
+    E.respondida = false;
     area.innerHTML = `
-      <p class="contador-sort">Item ${estado.sortIdx + 1} de ${q.itensEmb.length}</p>
-      <div class="item-sort" id="item-sort">${item[0]}</div>
-      <div class="cats-sort ${q.cats.length > 3 ? "muitas" : ""}">
-        ${q.cats.map((c, i) => `<button class="opcao cat" data-i="${i}">${c}</button>`).join("")}
+      <div class="sort-progresso">${q.itensEmb.map((_, i) => `<i class="${i < E.sortIdx ? "feito" : i === E.sortIdx ? "atual" : ""}"></i>`).join("")}</div>
+      <div class="item-sort" id="item-sort">${esc(item[0])}</div>
+      <div class="cats-sort">
+        ${q.cats.map((c, i) => `<button class="opcao cat" data-i="${i}">${esc(c)}</button>`).join("")}
       </div>
       <p class="dica-sort" id="dica-sort" aria-live="polite"></p>`;
-    area.querySelectorAll(".cat").forEach(b => {
-      b.onclick = () => responderSort(Number(b.dataset.i));
-    });
+    area.querySelectorAll(".cat").forEach(b => (b.onclick = () => responderSort(Number(b.dataset.i), b)));
   }
 
-  function responderSort(i) {
-    if (estado.respondida) return;
-    estado.respondida = true;
-    const q = estado.fila[estado.idx];
-    const item = q.itensEmb[estado.sortIdx];
-    const botoes = app.querySelectorAll(".cat");
+  function responderSort(i, botao) {
+    if (E.respondida) return;
+    E.respondida = true;
+    const q = E.fila[E.idx];
+    const item = q.itensEmb[E.sortIdx];
+    const botoes = App.el.querySelectorAll(".cat");
     botoes.forEach(b => (b.disabled = true));
     botoes[item[1]].classList.add("certa");
     const dica = document.getElementById("dica-sort");
     const card = document.getElementById("item-sort");
 
     if (i === item[1]) {
-      estado.sortAcertos++;
-      registrarAcerto(40);
+      E.sortAcertos++;
+      acerto(40, botao);
       card.classList.add("certa");
-      dica.innerHTML = `✅ Isso! ${item[2]}`;
+      dica.innerHTML = `✅ Isso! ${esc(item[2] || "")}`;
     } else {
-      botoes[i].classList.add("errada");
+      botao.classList.add("errada");
       card.classList.add("errada");
-      registrarErro({ p: `${q.p} → ${item[0]}`, certa: q.cats[item[1]], exp: item[2] });
-      dica.innerHTML = `❌ É <b>${q.cats[item[1]]}</b>. ${item[2]}`;
+      erro({ p: `${q.p} → ${item[0]}`, certa: q.cats[item[1]], exp: item[2] || "" });
+      dica.innerHTML = `❌ É <b>${esc(q.cats[item[1]])}</b>. ${esc(item[2] || "")}`;
     }
 
-    const ultimoItem = estado.sortIdx === q.itensEmb.length - 1;
+    const ultimo = E.sortIdx === q.itensEmb.length - 1;
     const btn = document.createElement("button");
-    btn.className = "btn-principal";
-    btn.textContent = ultimoItem ? "Terminar rodada ✔" : "Próximo item ➜";
+    btn.className = "btn btn-primario btn-bloco";
+    btn.id = "btn-item";
+    btn.textContent = ultimo ? "Terminar rodada ✔" : "Próximo item ➜";
     btn.onclick = () => {
-      if (ultimoItem) {
-        const n = q.itensEmb.length;
-        const tudo = estado.sortAcertos === n;
-        mostrarFeedback(estado.sortAcertos >= n / 2,
-          tudo ? `🌟 Perfeito! Você acertou os ${n} itens!` : `Você acertou ${estado.sortAcertos} de ${n} itens.`,
-          q.exp);
+      if (ultimo) {
         btn.remove();
+        const nI = q.itensEmb.length;
+        feedback(E.sortAcertos >= nI / 2,
+          E.sortAcertos === nI ? `🌟 Perfeito! Acertou os ${nI}!` : `Você acertou ${E.sortAcertos} de ${nI}.`,
+          q.exp);
       } else {
-        estado.sortIdx++;
+        E.sortIdx++;
         mostrarItemSort();
       }
     };
@@ -388,87 +358,111 @@
     btn.focus({ preventScroll: true });
   }
 
-  // ---------- tela final ----------
-  function telaFim() {
-    const t = infoTema(estado.tema);
-    const pct = estado.total ? estado.acertos / estado.total : 0;
-    const estrelas = pct >= 0.9 ? 3 : pct >= 0.7 ? 2 : pct >= 0.5 ? 1 : 0;
-    const novoRecorde = salvarRecorde(estado.tema, estado.pontos);
-    const mensagens = [
-      "Continue estudando, você consegue! Releia o livro e tente de novo. 💪",
+  // ---------- fim ----------
+  function terminar() {
+    pararRelogio();
+    if (!E) return;
+    const raio = E.modo === "relampago";
+    const pct = E.total ? E.acertos / E.total : 0;
+    let estrelas;
+    if (raio) estrelas = E.acertos >= 20 ? 3 : E.acertos >= 12 ? 2 : E.acertos >= 6 ? 1 : 0;
+    else estrelas = pct >= 0.9 ? 3 : pct >= 0.7 ? 2 : pct >= 0.5 ? 1 : 0;
+    const res = P.registrarPartida({
+      modo: E.modo, pontos: E.pontos, acertos: E.acertos, total: E.total, estrelas,
+      melhorSequencia: E.melhorSequencia, chave: E.chave, unidadesIds: E.unidadesIds, cadernoLimpos: E.cadernoLimpos
+    });
+    R = { ...E, estrelas, ...res };
+    E = null;
+    App.aoSair = null;
+    App.ir("fim", {}, { substituir: true });
+  }
+
+  Telas.fim = () => {
+    if (!R) return App.render("inicio");
+    const raio = R.modo === "relampago";
+    const msgs = [
+      "Continue treinando, você consegue! Releia o resumo e tente de novo. 💪",
       "Bom começo! Mais uma partida e você melhora. 📚",
-      "Muito bem! Você está quase pronto para a prova! 👏",
-      "Incrível! Você está craque nesse conteúdo! 🏆"
+      "Muito bem! Você está quase pronto pra prova! 👏",
+      "INCRÍVEL! Você está craque nesse conteúdo! 🏆"
     ];
-    somFim();
-    if (estrelas === 3) confete();
+    U.som.fim();
+    if (R.estrelas === 3) setTimeout(() => U.confete(), 300);
 
-    const revisao = estado.erros.length
+    const revisao = R.erros.length
       ? `<h3>📖 Revise o que você errou</h3>
-         <ul class="lista-erros">
-           ${estado.erros.map(e => `
-             <li>
-               <p class="erro-p">${e.p}</p>
-               <p class="erro-r">✔ ${e.certa}</p>
-               <p class="erro-exp">${e.exp}</p>
-             </li>`).join("")}
+         <p class="pequeno">As perguntas erradas foram guardadas no <b>Caderno de Erros</b>.</p>
+         <ul class="lista-erros">${R.erros.map(e => `
+           <li><p class="erro-p">${esc(e.p)}</p><p class="erro-r">✔ ${esc(e.certa)}</p>${e.exp ? `<p class="erro-exp">${esc(e.exp)}</p>` : ""}</li>`).join("")}
          </ul>`
-      : `<p class="sem-erros">Você não errou nenhuma! 🎯</p>`;
+      : `<p class="sem-erros">Nenhum erro! 🎯</p>`;
 
-    app.innerHTML = `
-      <section class="tela tela-fim" style="--cor:${t.cor}">
-        <div class="topo">${botaoSom()}</div>
-        <div class="trofeu">${estrelas === 3 ? "🏆" : estrelas >= 1 ? "🎖️" : "📚"}</div>
-        <h1>${t.icone} ${t.nome}</h1>
-        <div class="estrelas" aria-label="${estrelas} de 3 estrelas">
-          ${[0, 1, 2].map(i => `<span class="${i < estrelas ? "acesa" : ""}" style="animation-delay:${i * 0.25}s">⭐</span>`).join("")}
+    App.el.innerHTML = `
+      <section class="tela-fim" style="--cor:${esc(R.cor)}">
+        <div class="topo-fim">${App.botaoSom()}</div>
+        <div class="trofeu">${R.estrelas === 3 ? "🏆" : R.estrelas >= 1 ? "🎖️" : "📚"}</div>
+        <h1>${esc(R.icone)} ${esc(R.titulo)}</h1>
+        <div class="estrelas">${[0, 1, 2].map(i => `<span class="${i < R.estrelas ? "acesa" : ""}" style="animation-delay:${0.3 + i * 0.3}s">★</span>`).join("")}</div>
+        <p class="mensagem">${msgs[R.estrelas]}</p>
+        <div class="placar-fim">
+          <div><b class="contador" data-alvo="${R.pontos}">0</b><span>pontos</span></div>
+          <div><b>${R.acertos}${raio ? "" : "/" + R.total}</b><span>acertos</span></div>
+          <div><b>🔥 ${R.melhorSequencia}</b><span>melhor sequência</span></div>
         </div>
-        <p class="mensagem">${mensagens[estrelas]}</p>
-        <div class="resumo">
-          <div><b>${estado.pontos}</b><span>pontos</span></div>
-          <div><b>${estado.acertos}/${estado.total}</b><span>acertos</span></div>
-          <div><b>🔥 ${estado.melhorSequencia}</b><span>melhor sequência</span></div>
+        ${R.novoRecorde ? `<p class="novo-recorde">🏆 NOVO RECORDE!</p>` : ""}
+        <div class="cartao-xp">
+          <div class="cx-topo"><span>Nível ${R.depois.nivel} · ${R.depois.titulo}</span><b>+${R.xpGanho} XP</b></div>
+          <div class="barra-xp grande"><span id="barra-fim" style="width:${R.subiu ? 0 : R.antes.pct}%"></span></div>
+          <small>${R.depois.falta} XP para o próximo nível</small>
         </div>
-        ${novoRecorde && estado.pontos > 0 ? `<p class="novo-recorde">🏆 Novo recorde!</p>` : ""}
         <div class="botoes-fim">
-          <button class="btn-principal" id="btn-denovo">Jogar de novo 🔄</button>
-          <button class="btn-secundario" id="btn-menu">Escolher outra unidade</button>
+          <button class="btn btn-primario btn-grande" id="btn-denovo">Jogar de novo 🔄</button>
+          <button class="btn btn-vidro" id="btn-inicio">🏠 Início</button>
         </div>
         <div class="revisao">${revisao}</div>
       </section>`;
-    ligarBotaoSom();
-    document.getElementById("btn-denovo").onclick = () => iniciar(estado.tema);
-    document.getElementById("btn-menu").onclick = telaInicio;
-  }
+    App.ligar();
 
-  function confete() {
-    const cores = ["#f97316", "#eab308", "#16a34a", "#3b82f6", "#ec4899", "#7c3aed"];
-    for (let i = 0; i < 80; i++) {
-      const c = document.createElement("span");
-      c.className = "confete";
-      c.style.left = Math.random() * 100 + "vw";
-      c.style.background = cores[i % cores.length];
-      c.style.animationDelay = Math.random() * 0.8 + "s";
-      c.style.animationDuration = 2 + Math.random() * 2 + "s";
-      document.body.appendChild(c);
-      setTimeout(() => c.remove(), 5000);
-    }
-  }
+    const cont = App.el.querySelector(".contador");
+    const alvo = R.pontos;
+    const t0 = performance.now();
+    const anim = t => {
+      const p = Math.min(1, (t - t0) / 1000);
+      cont.textContent = Math.round(alvo * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(anim);
+    };
+    requestAnimationFrame(anim);
+    setTimeout(() => { const b = document.getElementById("barra-fim"); if (b) b.style.width = R.depois.pct + "%"; }, 400);
+    if (R.subiu) setTimeout(() => {
+      U.som.nivel();
+      U.confete(80);
+      U.modal({
+        titulo: "",
+        html: `<div class="subiu-nivel"><div class="sn-num">${R.depois.nivel}</div><h2>SUBIU DE NÍVEL!</h2><p>Agora você é <b>${R.depois.titulo}</b>!</p></div>`,
+        botoes: [{ texto: "Bora! 🚀", valor: true, classe: "btn-primario" }]
+      });
+    }, 1200);
 
-  // ---------- teclado (computador) ----------
+    const modo = R.modo;
+    const uid = R.modo === "unidade" || (R.modo === "relampago" && R.chave && R.chave.startsWith("r:")) ? R.unidadesIds[0] : null;
+    document.getElementById("btn-denovo").onclick = () => iniciarModo(modo, uid ? { uid } : {});
+    document.getElementById("btn-inicio").onclick = () => App.ir("inicio", {}, { substituir: true });
+  };
+
+  // Teclado (computador): 1–5 respondem, Enter avança.
   document.addEventListener("keydown", e => {
-    if (!estado) return;
+    if (document.body.dataset.tela !== "jogo" || document.querySelector(".modal-fundo")) return;
     if (e.key === "Enter") {
-      const b = document.getElementById("btn-proxima") || document.querySelector(".btn-principal");
-      if (b && document.activeElement !== b) { b.click(); e.preventDefault(); }
+      const b = document.getElementById("btn-proxima") || document.getElementById("btn-item");
+      if (b && document.activeElement !== b) { e.preventDefault(); b.click(); }
       return;
     }
     const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= 5 && !estado.respondida) {
-      const opcoes = app.querySelectorAll(".opcao:not([disabled])");
-      if (opcoes[n - 1]) opcoes[n - 1].click();
+    if (n >= 1 && n <= 5) {
+      const ops = App.el.querySelectorAll(".opcao:not([disabled])");
+      if (ops[n - 1]) ops[n - 1].click();
     }
   });
 
-  telaInicio();
+  return { iniciarModo };
 })();

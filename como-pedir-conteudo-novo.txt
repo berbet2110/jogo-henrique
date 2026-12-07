@@ -1,0 +1,56 @@
+COMO PEDIR CONTEÚDO NOVO PARA O DESAFIO DO HENRIQUE
+====================================================
+
+Mande as fotos das páginas do livro para o Claude e cole o texto abaixo
+(troque o que está entre [colchetes]):
+
+----------------------------------------------------------------------
+Claude, crie um pacote de conteúdo para o meu app "Desafio do Henrique".
+
+- Ano: [ex.: 6º ano]
+- Matéria: [ex.: Ciências]
+- As fotos são das unidades: [ex.: Unidade 3 – Sistema Solar] (uma unidade por tema)
+
+Para cada unidade, faça:
+1. Um resumo fácil de estudar, para criança, com tópicos curtos.
+2. Umas 25 perguntas baseadas SÓ no que está nas fotos: a maioria de
+   múltipla escolha (4 opções), algumas de verdadeiro ou falso e 1 ou 2
+   rodadas de "classificar". Todas com uma explicação curta.
+3. As fotos das páginas: endireitadas (se estiverem de lado ou de
+   cabeça para baixo), reduzidas para no máximo 1600 px e com legenda
+   (número da página e assunto).
+
+Entregue um único arquivo .json neste formato:
+
+{
+  "tipo": "pacote-desafio-henrique",
+  "versao": 1,
+  "unidades": [
+    {
+      "id": "materia+ano-tema (ex.: cie6-sistema-solar)",
+      "ano": 6,
+      "materia": "Ciências",
+      "titulo": "Sistema Solar",
+      "icone": "um emoji",
+      "cor": "#7c5cff",
+      "descricao": "frase curta",
+      "resumo": "texto com # Título, ## Subtítulo, - tópico, **negrito**, ==marca-texto== e > dica",
+      "fotos": [{ "src": "data:image/jpeg;base64,...", "legenda": "p. 40 – assunto" }],
+      "perguntas": [
+        { "tipo": "mc", "p": "pergunta", "ops": ["CERTA (sempre a primeira)", "errada", "errada", "errada"], "exp": "explicação" },
+        { "tipo": "vf", "p": "frase", "v": true, "exp": "explicação" },
+        { "tipo": "sort", "p": "enunciado", "cats": ["Categoria A", "Categoria B"],
+          "itens": [["item", 0, "dica"], ["item", 1, "dica"]], "exp": "explicação" }
+      ]
+    }
+  ]
+}
+
+Regras: na múltipla escolha a primeira opção é a correta (o jogo
+embaralha). Em "sort", o número de cada item é a posição da categoria,
+começando em 0, com até 5 categorias. Em "ano", use 1 a 9 para o
+fundamental e 10, 11 e 12 para a 1ª, 2ª e 3ª série do ensino médio.
+----------------------------------------------------------------------
+
+Depois, no jogo: ⚙️ Área de Conteúdo → Importar pacote → escolha o
+arquivo .json e marque o que quer colocar.
