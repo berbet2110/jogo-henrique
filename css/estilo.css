@@ -605,3 +605,100 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ============ AGENDA ============ */
+.cartao-hoje {
+  position: relative; border-radius: var(--raio); padding: 16px; margin: 4px 0 16px;
+  background: linear-gradient(135deg, rgba(43, 212, 107, 0.18), rgba(0, 212, 255, 0.14));
+  border: 1px solid rgba(43, 212, 107, 0.45); box-shadow: var(--sombra);
+}
+.cartao-hoje.completo { border-color: #22e584; box-shadow: 0 0 0 2px rgba(34, 229, 132, 0.35), var(--sombra); }
+.cartao-hoje.vazio-hoje { cursor: pointer; }
+.cartao-hoje > p { margin: 8px 0; line-height: 1.45; }
+.ch-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ch-tag { font-weight: 900; font-size: 0.8rem; letter-spacing: 1px; color: #7cf7b0; }
+.ch-seq { font-weight: 900; font-size: 0.9rem; background: rgba(255, 138, 31, 0.25); border: 1px solid rgba(255, 138, 31, 0.6); padding: 3px 10px; border-radius: 99px; }
+.ch-progresso { height: 10px; border-radius: 99px; background: rgba(0, 0, 0, 0.3); overflow: hidden; margin: 12px 0 4px; }
+.ch-progresso span { display: block; height: 100%; background: linear-gradient(90deg, #22e584, #00d4ff); border-radius: 99px; transition: width 0.6s; }
+.ch-conta { font-weight: 800; font-size: 0.92rem; color: var(--suave); }
+.ch-prova { font-weight: 700; font-size: 0.95rem; }
+.lista-missoes { display: grid; gap: 10px; margin: 10px 0; }
+.missao {
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center;
+  background: var(--vidro-forte); border: 1px solid var(--borda); border-left: 5px solid var(--cor);
+  border-radius: 16px; padding: 12px;
+}
+.missao-icone { font-size: 1.7rem; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; background: color-mix(in srgb, var(--cor) 30%, transparent); }
+.missao-info { display: grid; gap: 2px; min-width: 0; }
+.missao-info b { font-size: 1rem; }
+.missao-info small { color: var(--suave); font-weight: 700; font-size: 0.84rem; line-height: 1.35; }
+.missao-info .missao-origem { opacity: 0.8; font-size: 0.78rem; }
+.missao-acoes { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.missao.compacta { padding: 10px; }
+.missao.compacta .missao-icone { width: 38px; height: 38px; font-size: 1.4rem; }
+.missao.feita { opacity: 0.75; border-left-color: #22e584; }
+.missao.feita .missao-icone { background: rgba(34, 229, 132, 0.25); }
+.missao-ok { margin: 10px auto; padding: 10px 14px; border-radius: 14px; background: rgba(34, 229, 132, 0.18); border: 1px solid rgba(34, 229, 132, 0.5); font-weight: 800; max-width: 460px; text-align: center; }
+
+.provas-chegando { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+.prova-chip { flex-shrink: 0; display: grid; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 16px; background: linear-gradient(135deg, rgba(124, 92, 255, 0.45), rgba(0, 198, 255, 0.3)); border: 1px solid rgba(255, 255, 255, 0.25); }
+.prova-chip small { color: #dfe4ff; font-weight: 700; }
+
+.calendario { padding: 14px 12px; }
+.cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-topo h3 { margin: 0; text-transform: capitalize; font-size: 1.2rem; }
+.cal-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal-sem { text-align: center; font-size: 0.72rem; font-weight: 900; color: var(--suave); text-transform: uppercase; padding-bottom: 2px; }
+.cal-dia {
+  aspect-ratio: 1; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 2px solid transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-weight: 800; font-size: 0.95rem;
+  transition: transform 0.12s, background 0.15s;
+}
+.cal-dia:hover { transform: scale(1.06); background: rgba(255, 255, 255, 0.1); }
+.cal-dia.hoje { border-color: var(--ciano); }
+.cal-dia.escolhido { background: var(--grad); color: #fff; box-shadow: 0 6px 16px rgba(0, 150, 255, 0.4); }
+.cal-dia.completo { background: rgba(34, 229, 132, 0.25); }
+.cal-dia.completo.escolhido { background: linear-gradient(135deg, #19c46d, #00c6ff); }
+.cal-dia.atrasado { background: rgba(255, 77, 109, 0.2); }
+.cal-dia { position: relative; }
+.cal-dia.dia-prova { border-color: #ffd23f; }
+.cal-prova { position: absolute; top: -7px; right: -5px; font-size: 0.95rem; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+.cal-pontos { display: flex; gap: 2px; height: 6px; }
+.cal-pontos i { width: 6px; height: 6px; border-radius: 50%; }
+.cal-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin-top: 12px; font-size: 0.78rem; font-weight: 700; color: var(--suave); }
+.cal-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 3px; }
+.lg-hoje { border: 2px solid var(--ciano); }
+.lg-ok { background: rgba(34, 229, 132, 0.6); }
+.lg-atraso { background: rgba(255, 77, 109, 0.55); }
+
+.lista-entradas { display: grid; gap: 10px; margin-bottom: 24px; }
+.entrada { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--vidro); border: 1px solid var(--borda); }
+.entrada.passada { opacity: 0.55; }
+.entrada-icone { font-size: 1.6rem; }
+.entrada-info { display: grid; gap: 2px; min-width: 0; }
+.entrada-info small { color: var(--suave); font-weight: 700; font-size: 0.82rem; line-height: 1.35; }
+
+.tipos-agenda { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tipo-ag { display: grid; justify-items: center; gap: 4px; padding: 12px 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 2px solid transparent; font-size: 0.85rem; }
+.tipo-ag span { font-size: 1.6rem; }
+.tipo-ag.ativo { border-color: var(--ciano); background: rgba(0, 212, 255, 0.16); box-shadow: 0 0 14px rgba(0, 212, 255, 0.3); }
+.dias-semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dia-sem { display: block !important; cursor: pointer; }
+.dia-sem input { position: absolute; opacity: 0; pointer-events: none; }
+.dia-sem span { display: grid; place-items: center; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 2px solid transparent; font-weight: 900; color: var(--texto); font-size: 0.85rem; }
+.dia-sem input:checked + span { background: var(--grad); color: #fff; }
+.dia-sem input:focus-visible + span { border-color: var(--ciano); }
+.filtro-anos { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+.escolha-unidades { display: grid; gap: 14px; max-height: 52vh; overflow-y: auto; padding-right: 4px; margin-bottom: 10px; }
+.ge-titulo { font-weight: 900; font-size: 0.8rem; letter-spacing: 0.8px; text-transform: uppercase; color: var(--ciano); margin-bottom: 6px; }
+.grupo-escolha { display: grid; gap: 8px; }
+.ge-item { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border-left: 4px solid var(--cor); cursor: pointer; font-weight: 800; }
+.ge-item small { display: block; color: var(--suave); font-weight: 700; font-size: 0.78rem; }
+.ge-icone { font-size: 1.4rem; }
+.barra-salvar.tres { grid-template-columns: auto 1fr 2fr; }
+.passos-estudo { display: grid; gap: 10px; margin-top: 16px; }
+.passos-estudo .pequeno { text-align: center; }
+@media (max-width: 420px) {
+  .tipos-agenda .tipo-ag b { font-size: 0.78rem; }
+  .cal-dia { font-size: 0.85rem; border-radius: 10px; }
+}

@@ -15,6 +15,7 @@ O progresso e o conteúdo importado ficam guardados **no navegador do aparelho**
 - **Modo Prova:** mistura as unidades marcadas como “Na prova”.
 - **Relâmpago:** quantas perguntas você acerta em 60 segundos (cada erro tira 3 s).
 - **Caderno de Erros:** guarda as perguntas erradas para treinar de novo; quando você acerta, ela sai do caderno.
+- **📅 Agenda de estudos:** coloque provas (o app divide o conteúdo até o dia e faz revisão geral na véspera), uma rotina semanal (um conteúdo por dia, revezando) ou um dia marcado. Todo dia aparece o **Estudo de hoje** na tela inicial: uma parte do resumo para ler + 10 perguntas para treinar. Vale para qualquer ano (1º ao 9º e 1º ao 3º do Ensino Médio) e qualquer matéria.
 - **Biblioteca:** unidades por ano e matéria, cada uma com resumo, fotos do livro e jogo.
 - **Conteúdo que já vem:** 5º ano de Geografia (3 unidades) e de Inglês (Units 5, 6, 7, 9, 10 e 11, com as questões dos exercícios do livro).
 - **Tipos de pergunta:** múltipla escolha, verdadeiro ou falso, classificar e **coloque em ordem** (toca nas palavras para montar a frase).
@@ -63,7 +64,7 @@ Também dá para **criar** e **editar** unidades direto no app (➕ Criar unidad
 
 Regras:
 - `id` único e estável (ex.: `materia+ano-tema`). Importar de novo um pacote com o mesmo `id` **atualiza** a unidade.
-- `ano`: 1 a 9 = ensino fundamental; 10, 11 e 12 = 1ª, 2ª e 3ª série do ensino médio.
+- `ano`: 1 a 9 = ensino fundamental; 10, 11 e 12 = 1º, 2º e 3º ano do ensino médio.
 - Resumo: `# Título`, `## Subtítulo`, `- tópico`, `**negrito**`, `==marca-texto==`, `> dica`.
 - Em `mc`, a **primeira opção é a correta** (o jogo embaralha). Em `sort`, o número de cada item é a posição da categoria (começando em 0), com até 5 categorias.
 - Em `ordem`, `partes` vem na **ordem certa** (o jogo embaralha) e `fim` é a pontuação que fica fixa no final.
@@ -82,5 +83,6 @@ Regras:
 - `js/app.js`: navegação e telas principais
 - `js/conteudo.js`: Área de Conteúdo (importar, criar, editar, backup)
 - `js/gerador.js`: cria perguntas automáticas a partir do resumo
+- `js/agenda.js`: agenda de estudos, estudo do dia e calendário
 - `js/jogo.js`: o jogo (partida, Modo Prova, Relâmpago, Caderno de Erros)
 - `js/fotos-base.js` e `fotos/`: fotos do livro usadas no conteúdo base. **Não vão para o GitHub** (são de um livro didático); ficam só no zip e no arquivo único. Sem eles, o jogo funciona normalmente, só sem as fotos do conteúdo base.

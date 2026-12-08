@@ -89,7 +89,7 @@ const esc = U.esc;
 
 function nomeAno(n) {
   n = Number(n);
-  if (n >= 10) return `${n - 9}ª série (Ensino Médio)`;
+  if (n >= 10) return `${n - 9}º ano do Ensino Médio`;
   return `${n}º ano`;
 }
 
@@ -169,6 +169,8 @@ Telas.inicio = () => {
       <div class="balao">${frase}</div>
     </div>
 
+    ${Agenda.cartaoHoje()}
+
     <section class="hero-prova">
       <div class="hero-brilho"></div>
       <div class="hero-topo">
@@ -200,6 +202,7 @@ Telas.inicio = () => {
       </div>
     </section>`;
   App.ligar();
+  Agenda.ligarTarefas(App.el);
 };
 
 // ---------- BIBLIOTECA ----------

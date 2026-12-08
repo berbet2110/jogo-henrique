@@ -53,7 +53,7 @@ começando em 0, com até 5 categorias. Em "ordem" (coloque as palavras
 em ordem), "partes" vem na ordem CERTA (o jogo embaralha) e "fim" é a
 pontuação final. Use as questões dos exercícios das páginas, com as
 respostas certas. Em "ano", use 1 a 9 para o
-fundamental e 10, 11 e 12 para a 1ª, 2ª e 3ª série do ensino médio.
+fundamental e 10, 11 e 12 para o 1º, 2º e 3º ano do ensino médio.
 ----------------------------------------------------------------------
 
 Depois, no jogo: ⚙️ Área de Conteúdo → Importar pacote → escolha o

@@ -20,7 +20,9 @@ const P = (() => {
     { id: "veterano", icone: "🛡️", nome: "Veterano", desc: "Jogue 50 partidas." },
     { id: "nivel5", icone: "🏅", nome: "Nível 5", desc: "Chegue ao nível 5." },
     { id: "nivel10", icone: "👑", nome: "Nível 10", desc: "Chegue ao nível 10." },
-    { id: "explorador", icone: "🗺️", nome: "Explorador total", desc: "Jogue todas as unidades que estão na prova." }
+    { id: "explorador", icone: "🗺️", nome: "Explorador total", desc: "Jogue todas as unidades que estão na prova." },
+    { id: "agenda1", icone: "📅", nome: "Missão cumprida", desc: "Faça todas as missões de um dia da agenda." },
+    { id: "agenda5", icone: "🗓️", nome: "Disciplina", desc: "Cumpra a agenda 5 dias seguidos." }
   ];
 
   const AVATARES = ["🦊", "🐯", "🦁", "🐼", "🐸", "🐙", "🦖", "🐲", "🦅", "🐺", "🤖", "👾", "🧑‍🚀", "🥷", "🦸", "🧙", "⚽", "🎮", "🚀", "🌋"];

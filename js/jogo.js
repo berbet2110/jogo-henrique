@@ -49,6 +49,10 @@ const Jogo = (() => {
       const sel = C.selecionadas();
       pool = sel.flatMap(C.perguntasDe);
       cfg = { titulo: "Modo Prova", icone: "🎓", cor: "#7c5cff", chave: "prova", total: 20, qtdSort: Math.min(2, sel.length), unidadesIds: sel.map(u => u.id) };
+    } else if (modo === "revisao") {
+      const us = (opts.uids || []).map(C.porId).filter(Boolean);
+      pool = us.flatMap(C.perguntasDe);
+      cfg = { titulo: opts.titulo || "Revisão", icone: "🎓", cor: "#7c5cff", chave: null, total: 20, qtdSort: Math.min(2, us.length), unidadesIds: us.map(u => u.id), uids: opts.uids };
     } else if (modo === "relampago") {
       const us = opts.uid ? [C.porId(opts.uid)].filter(Boolean) : C.selecionadas();
       pool = us.flatMap(C.perguntasDe).filter(q => q.tipo !== "sort" && q.tipo !== "ordem");
@@ -62,7 +66,7 @@ const Jogo = (() => {
       }
     }
     if (!pool.length) {
-      U.avisar("Sem perguntas", modo === "unidade" ? "Essa unidade ainda não tem perguntas." : "Escolha na Biblioteca pelo menos uma unidade <b>Na prova</b>.");
+      U.avisar("Sem perguntas", modo === "unidade" || modo === "revisao" ? "Essa unidade ainda não tem perguntas." : "Escolha na Biblioteca pelo menos uma unidade <b>Na prova</b>.");
       return;
     }
 
@@ -72,7 +76,8 @@ const Jogo = (() => {
       pool,
       idx: 0, pontos: 0, acertos: 0, total: 0, sequencia: 0, melhorSequencia: 0,
       erros: [], cadernoLimpos: 0, respondida: false, sortIdx: 0, sortAcertos: 0,
-      tempo: TEMPO_RAIO
+      tempo: TEMPO_RAIO,
+      tarefa: opts.tarefa || null
     };
     App.ir("jogo");
     App.aoSair = () => { pararRelogio(); E = null; };
@@ -433,7 +438,8 @@ const Jogo = (() => {
       modo: E.modo, pontos: E.pontos, acertos: E.acertos, total: E.total, estrelas,
       melhorSequencia: E.melhorSequencia, chave: E.chave, unidadesIds: E.unidadesIds, cadernoLimpos: E.cadernoLimpos
     });
-    R = { ...E, estrelas, ...res };
+    const missao = E.tarefa ? Agenda.concluir(E.tarefa) : null;
+    R = { ...E, estrelas, ...res, missao };
     E = null;
     App.aoSair = null;
     App.ir("fim", {}, { substituir: true });
@@ -466,6 +472,7 @@ const Jogo = (() => {
         <h1>${esc(R.icone)} ${esc(R.titulo)}</h1>
         <div class="estrelas">${[0, 1, 2].map(i => `<span class="${i < R.estrelas ? "acesa" : ""}" style="animation-delay:${0.3 + i * 0.3}s">★</span>`).join("")}</div>
         <p class="mensagem">${msgs[R.estrelas]}</p>
+        ${R.missao ? `<p class="missao-ok">✅ Missão do dia concluída!${R.missao.diaCompleto ? " Hoje está tudo feito! 🎉" : ""}</p>` : ""}
         <div class="placar-fim">
           <div><b class="contador" data-alvo="${R.pontos}">0</b><span>pontos</span></div>
           <div><b>${R.acertos}${raio ? "" : "/" + R.total}</b><span>acertos</span></div>
@@ -479,6 +486,7 @@ const Jogo = (() => {
         </div>
         <div class="botoes-fim">
           <button class="btn btn-primario btn-grande" id="btn-denovo">Jogar de novo 🔄</button>
+          ${R.tarefa ? `<button class="btn btn-vidro" id="btn-agenda">📅 Voltar à agenda</button>` : ""}
           <button class="btn btn-vidro" id="btn-inicio">🏠 Início</button>
         </div>
         <div class="revisao">${revisao}</div>
@@ -507,7 +515,10 @@ const Jogo = (() => {
 
     const modo = R.modo;
     const uid = R.modo === "unidade" || (R.modo === "relampago" && R.chave && R.chave.startsWith("r:")) ? R.unidadesIds[0] : null;
-    document.getElementById("btn-denovo").onclick = () => iniciarModo(modo, uid ? { uid } : {});
+    const opts = modo === "revisao" ? { uids: R.uids, titulo: R.titulo } : uid ? { uid } : {};
+    document.getElementById("btn-denovo").onclick = () => iniciarModo(modo, opts);
+    const ba = document.getElementById("btn-agenda");
+    if (ba) ba.onclick = () => App.ir("agenda", { dia: R.tarefa.data }, { substituir: true });
     document.getElementById("btn-inicio").onclick = () => App.ir("inicio", {}, { substituir: true });
   };
 
